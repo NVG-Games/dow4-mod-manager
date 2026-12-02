@@ -1,0 +1,60 @@
+name: Release
+
+# Pushing a tag like v0.1.0 tests, builds and publishes a GitHub release with the exe.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build and publish
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check the tag matches Cargo.toml
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
+          if ("v$version" -ne "${{ github.ref_name }}") {
+            throw "Tag ${{ github.ref_name }} does not match Cargo.toml version $version"
+          }
+
+      - name: Install Rust
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Test
+        run: cargo test --locked
+
+      - name: Build release
+        run: cargo build --release --locked
+
+      - name: Check the exe is self-contained
+        shell: pwsh
+        run: ./.github/scripts/check-portable.ps1 target/release/dow4mm.exe
+
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          Copy-Item target/release/dow4mm.exe out/DoW4ModManager.exe
+          $hash = (Get-FileHash out/DoW4ModManager.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  DoW4ModManager.exe" | Out-File -Encoding ascii out/DoW4ModManager.exe.sha256
+          Get-Content out/DoW4ModManager.exe.sha256
+
+      - name: Publish the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" out/DoW4ModManager.exe out/DoW4ModManager.exe.sha256 `
+            --title "DoW4 Mod Manager ${{ github.ref_name }}" `
+            --generate-notes `
+            --verify-tag

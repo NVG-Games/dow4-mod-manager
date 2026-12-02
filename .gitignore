@@ -1,0 +1,6 @@
+/target
+/dist
+# machine-specific build wrapper
+build.local.sh
+# written next to the exe when the game path is set by hand
+dow4mm.json

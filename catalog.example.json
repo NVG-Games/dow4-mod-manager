@@ -1,0 +1,16 @@
+{
+  "name": "Example DoW4 catalog",
+  "mods": [
+    {
+      "id": "zoom-out",
+      "name": "Zoom Out",
+      "version": "1.0",
+      "author": "someone",
+      "description": "Lets the camera zoom out further.",
+      "download_url": "https://example.com/files/ZoomOut-1.0.zip",
+      "homepage": "https://example.com/zoom-out",
+      "nexus_id": null,
+      "sha256": null
+    }
+  ]
+}
