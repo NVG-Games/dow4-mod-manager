@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/icon.png" width="96" alt=""></p>
+
 <h1 align="center">DoW4 Mod Manager</h1>
 
 <p align="center">

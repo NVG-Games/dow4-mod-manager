@@ -130,6 +130,10 @@ pub fn run(opts: StartOptions) -> Result<(), String> {
         .with_inner_size([1060.0, 700.0])
         .with_min_inner_size([880.0, 560.0])
         .with_drag_and_drop(true);
+    let viewport = match window_icon() {
+        Some(icon) => viewport.with_icon(std::sync::Arc::new(icon)),
+        None => viewport,
+    };
     let options = eframe::NativeOptions { viewport, ..Default::default() };
     eframe::run_native(
         "dow4mm",
@@ -140,6 +144,17 @@ pub fn run(opts: StartOptions) -> Result<(), String> {
         }),
     )
     .map_err(|e| e.to_string())
+}
+
+/// The icon shown in the title bar and on the taskbar, decoded from the PNG built into the exe.
+fn window_icon() -> Option<egui::IconData> {
+    let decoder = png::Decoder::new(std::io::Cursor::new(&include_bytes!("../assets/icon.png")[..]));
+    let mut reader = decoder.read_info().ok()?;
+    let mut rgba = vec![0; reader.output_buffer_size()];
+    let info = reader.next_frame(&mut rgba).ok()?;
+    rgba.truncate(info.buffer_size());
+    let is_rgba8 = info.color_type == png::ColorType::Rgba && info.bit_depth == png::BitDepth::Eight;
+    is_rgba8.then(|| egui::IconData { rgba, width: info.width, height: info.height })
 }
 
 fn setup_style(ctx: &egui::Context) {

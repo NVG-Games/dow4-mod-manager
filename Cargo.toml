@@ -1,12 +1,13 @@
 [package]
 name = "dow4mm"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "Portable mod manager for Warhammer 40,000: Dawn of War IV"
 license = "MIT"
 repository = "https://github.com/NVG-Games/dow4-mod-manager"
 readme = "README.md"
 publish = false
+build = "build.rs"
 
 [lib]
 name = "dow4mm"
@@ -36,6 +37,9 @@ lto = true
 codegen-units = 1
 panic = "abort"
 strip = true
+
+[build-dependencies]
+winresource = "0.1"
 
 [dev-dependencies]
 sevenz-rust2 = { version = "0.27", default-features = false, features = ["compress", "util"] }
