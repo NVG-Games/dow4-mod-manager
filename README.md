@@ -125,10 +125,10 @@ The exe is written to `target/release/dow4mm.exe`. Useful flags: `--game <folder
 The same operations work without the window, for scripts and support. Run them from a terminal:
 
 ```
-dow4mm.exe --list
-dow4mm.exe --install "BepInEx-DoW4-be.793-r1.zip" --install "SomeMod.zip"
-dow4mm.exe --disable <mod id>    --enable <mod id>    --uninstall <mod id>
-dow4mm.exe --loader off          (clean game)    --loader on
+DoW4ModManager.exe --list
+DoW4ModManager.exe --install "BepInEx-DoW4-be.793-r1.zip" --install "SomeMod.zip"
+DoW4ModManager.exe --disable <mod id>    --enable <mod id>    --uninstall <mod id>
+DoW4ModManager.exe --loader off          (clean game)    --loader on
 ```
 
 Every command accepts `--game <folder>`. A folder given that way is used or rejected, never replaced by the auto-detected one. The exit code is 0 on success and 1 on any error.

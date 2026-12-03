@@ -73,6 +73,9 @@ def build_libcpp2il(work):
     src = os.path.join(work, "cpp2il")
     if not os.path.isdir(os.path.join(src, ".git")):
         run(["git", "init", "-q", src])
+    # Fetch unless the pinned commit is already there; an earlier run may have stopped mid-fetch.
+    have = subprocess.run(["git", "-C", src, "cat-file", "-e", CPP2IL_COMMIT + "^{commit}"], capture_output=True).returncode == 0
+    if not have:
         run(["git", "-C", src, "fetch", "-q", "--depth", "1", CPP2IL_REPO, CPP2IL_COMMIT])
     run(["git", "-C", src, "checkout", "-q", "--force", CPP2IL_COMMIT])
     run(["git", "-C", src, "apply", PATCH])

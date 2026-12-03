@@ -24,11 +24,16 @@ pub enum Command {
 }
 
 /// The commands found in the arguments. Empty means "open the window".
+/// Every option must have its value, and anything unknown is an error, so a typo never runs
+/// a different command or falls back to the auto-detected game.
 pub fn parse(args: &[String]) -> Result<Vec<Command>, String> {
     let mut out = Vec::new();
     let mut it = args.iter();
     while let Some(arg) = it.next() {
-        let mut value = |name: &str| it.next().cloned().ok_or_else(|| format!("{name} needs a value"));
+        let mut value = |name: &str| match it.next() {
+            Some(v) if !v.starts_with("--") => Ok(v.clone()),
+            _ => Err(format!("{name} needs a value")),
+        };
         match arg.as_str() {
             "--list" => out.push(Command::List),
             "--install" => out.push(Command::Install(PathBuf::from(value("--install")?))),
@@ -40,11 +45,12 @@ pub fn parse(args: &[String]) -> Result<Vec<Command>, String> {
                 "off" => out.push(Command::Loader(false)),
                 other => return Err(format!("--loader takes on or off, not {other}")),
             },
-            // Options shared with the window; their values are skipped here.
+            // Options shared with the window; checked here, read by main.
             "--game" | "--lang" | "--tab" | "--screenshot" => {
-                it.next();
+                value(arg)?;
             }
-            _ => {}
+            other if other.starts_with("--") => return Err(format!("unknown option {other}")),
+            other => return Err(format!("unexpected argument {other}")),
         }
     }
     Ok(out)

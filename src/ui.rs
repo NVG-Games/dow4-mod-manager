@@ -605,8 +605,8 @@ impl ManagerApp {
                 });
             }
             Action::InstallLoaderFromCatalog => {
-                let src = self.catalog_edit.trim().to_string();
-                let src = if src.is_empty() { net::DEFAULT_CATALOG_URL.to_string() } else { src };
+                // Always NVG's catalog: a custom catalog in the browse tab need not carry the loader.
+                let src = net::DEFAULT_CATALOG_URL.to_string();
                 let dest = install.downloads_dir();
                 let label = format!("{} BepInEx…", self.t("Downloading", "Скачиваю"));
                 self.spawn(ctx, label.clone(), move |progress| {

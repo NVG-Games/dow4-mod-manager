@@ -4,6 +4,10 @@ name: Loader
 # Pull requests that touch loader/ build it and keep it as an artifact.
 # A tag like loader-be793-r1 publishes it as a release that is NOT marked latest,
 # so the manager's own "latest release" download link is unaffected.
+#
+# The build job runs downloaded code (BepInEx zip, Cpp2IL sources, NuGet packages), so it gets a
+# read-only token that is not left in the checkout. Only the publish job can write, and it runs no
+# downloaded code.
 on:
   pull_request:
     paths: ["loader/**", ".github/workflows/loader.yml"]
@@ -12,13 +16,17 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
     runs-on: windows-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-dotnet@v6
         with:
@@ -34,15 +42,32 @@ jobs:
           path: out/*
           if-no-files-found: error
 
+  publish:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/loader-')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: loader/RELEASE_NOTES.md
+          sparse-checkout-cone-mode: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: BepInEx-DoW4
+          path: out
+
       - name: Publish the release
-        if: startsWith(github.ref, 'refs/tags/loader-')
-        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $zip = Get-ChildItem out/*.zip | Select-Object -First 1
-          gh release create "${{ github.ref_name }}" $zip.FullName "$($zip.FullName).sha256" `
-            --title "BepInEx loader for Dawn of War IV ($($zip.BaseName))" `
-            --notes-file loader/RELEASE_NOTES.md `
-            --latest=false `
+          zip=$(ls out/*.zip | head -n 1)
+          gh release create "${{ github.ref_name }}" "$zip" "$zip.sha256" \
+            --repo "${{ github.repository }}" \
+            --title "BepInEx loader for Dawn of War IV ($(basename "$zip" .zip))" \
+            --notes-file loader/RELEASE_NOTES.md \
+            --latest=false \
             --verify-tag

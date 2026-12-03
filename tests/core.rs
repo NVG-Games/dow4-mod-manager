@@ -581,3 +581,30 @@ fn the_official_catalog_file_is_valid() {
     assert!(loader.download_url.starts_with("https://github.com/NVG-Games/dow4-mod-manager/releases/download/loader-"));
     assert!(dow4mm::net::DEFAULT_CATALOG_URL.ends_with("/catalog/catalog.json"));
 }
+
+#[test]
+fn command_line_rejects_missing_values_and_unknown_arguments() {
+    use dow4mm::cli;
+    let args = |s: &[&str]| s.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+    for bad in [
+        &["--uninstall", "example", "--game"][..],
+        &["--game", "--list"][..],
+        &["--list", "--uninstal", "example"][..],
+        &["--lsit"][..],
+        &["--list", "stray"][..],
+        &["--install", "--list"][..],
+    ] {
+        assert!(cli::parse(&args(bad)).is_err(), "{bad:?} must be rejected");
+    }
+    assert!(cli::parse(&args(&["--game", "D:/Games/DoW4", "--lang", "en", "--tab", "mods"])).unwrap().is_empty());
+}
+
+#[test]
+fn plugin_archives_never_get_a_loader_version_guess() {
+    let sb = Sandbox::new();
+    let mut state = State::default();
+    let zip = sb.zip("Tribe.2 Mod.zip", &[("BepInEx/plugins/Tribe/Tribe.dll", "t")]);
+    let report = install(&sb, &mut state, &zip);
+    assert_eq!(report.kind, ModKind::Plugin);
+    assert_eq!(report.version, "?");
+}

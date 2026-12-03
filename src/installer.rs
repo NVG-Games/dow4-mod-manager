@@ -372,14 +372,15 @@ pub fn install_archive(install: &GameInstall, state: &mut State, archive: &Path,
     let guessed = meta_from_filename(&file_name);
     let name = opts.name.clone().unwrap_or(guessed.name);
     let mut version = opts.version.clone().unwrap_or(guessed.version);
-    if version == "?" {
+    let nexus_id = opts.nexus_id.or(guessed.nexus_id);
+
+    let plan = plan_entries(&entries, &name);
+    // BepInEx archives carry their build in the name ("...-be.793-r1.zip"); plugins are never guessed this way.
+    if version == "?" && plan.kind == ModKind::Loader {
         if let Some(v) = loader_version_from_name(&file_name) {
             version = v;
         }
     }
-    let nexus_id = opts.nexus_id.or(guessed.nexus_id);
-
-    let plan = plan_entries(&entries, &name);
     if plan.files.is_empty() {
         return Err(format!("{file_name}: nothing in this archive looks like a mod"));
     }
