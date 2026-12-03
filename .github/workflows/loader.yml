@@ -1,0 +1,48 @@
+name: Loader
+
+# Builds the BepInEx loader package for Dawn of War IV from official sources (see loader/).
+# Pull requests that touch loader/ build it and keep it as an artifact.
+# A tag like loader-be793-r1 publishes it as a release that is NOT marked latest,
+# so the manager's own "latest release" download link is unaffected.
+on:
+  pull_request:
+    paths: ["loader/**", ".github/workflows/loader.yml"]
+  push:
+    tags: ["loader-*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "9.0.x"
+
+      - name: Build the package
+        shell: pwsh
+        run: python loader/build_loader.py "$env:RUNNER_TEMP/loader-work" out
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: BepInEx-DoW4
+          path: out/*
+          if-no-files-found: error
+
+      - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/loader-')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = Get-ChildItem out/*.zip | Select-Object -First 1
+          gh release create "${{ github.ref_name }}" $zip.FullName "$($zip.FullName).sha256" `
+            --title "BepInEx loader for Dawn of War IV ($($zip.BaseName))" `
+            --notes-file loader/RELEASE_NOTES.md `
+            --latest=false `
+            --verify-tag

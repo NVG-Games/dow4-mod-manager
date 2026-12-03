@@ -61,6 +61,7 @@ enum Action {
     PurgeAll,
     FetchCatalog,
     InstallCatalog(usize),
+    InstallLoaderFromCatalog,
     SaveNexusKey,
     ForgetNexusKey,
     NexusList(&'static str),
@@ -264,7 +265,11 @@ fn confirm_button(ui: &mut egui::Ui, pending: &mut Option<String>, key: &str, la
 
 impl ManagerApp {
     fn new(opts: StartOptions) -> Self {
-        let install = opts.game.as_deref().and_then(GameInstall::from_any).or_else(paths::detect);
+        // A folder passed with --game is used or rejected, never replaced by the auto-detected game.
+        let install = match opts.game.as_deref() {
+            Some(path) => GameInstall::from_any(path),
+            None => paths::detect(),
+        };
         let state = install.as_ref().map(State::load).unwrap_or_default();
         let lang_code = opts.lang.clone().or_else(|| state.lang.clone()).or_else(paths::system_language).unwrap_or_else(|| "en".into());
         let tab = match opts.tab.as_deref() {
@@ -279,7 +284,7 @@ impl ManagerApp {
         let mut app = Self {
             lang: Lang::from_code(&lang_code),
             path_edit: install.as_ref().map(|i| i.root.to_string_lossy().into_owned()).unwrap_or_default(),
-            catalog_edit: state.catalog_url.clone().unwrap_or_default(),
+            catalog_edit: state.catalog_url.clone().unwrap_or_else(|| net::DEFAULT_CATALOG_URL.to_string()),
             key_edit: String::new(),
             install,
             state,
@@ -500,7 +505,7 @@ impl ManagerApp {
         let changes_game = matches!(
             action,
             Action::Toggle(..) | Action::Uninstall(_) | Action::InstallZip(_) | Action::SetActive(_) | Action::ApplyProfile(_)
-                | Action::FixCfg | Action::PurgeAll | Action::InstallCatalog(_) | Action::NexusInstall(..) | Action::UpdateMod(_)
+                | Action::FixCfg | Action::PurgeAll | Action::InstallCatalog(_) | Action::InstallLoaderFromCatalog | Action::NexusInstall(..) | Action::UpdateMod(_)
         );
         if changes_game && install.is_game_running() {
             self.game_running = true;
@@ -594,6 +599,35 @@ impl ManagerApp {
                         name: Some(cm.name.clone()),
                         version: Some(cm.version.clone()),
                         nexus_id: cm.nexus_id,
+                        source: ModSource::Catalog { catalog_id: cm.id.clone() },
+                    };
+                    Msg::Downloaded(result.map(|path| (path, opts)))
+                });
+            }
+            Action::InstallLoaderFromCatalog => {
+                let src = self.catalog_edit.trim().to_string();
+                let src = if src.is_empty() { net::DEFAULT_CATALOG_URL.to_string() } else { src };
+                let dest = install.downloads_dir();
+                let label = format!("{} BepInEx…", self.t("Downloading", "Скачиваю"));
+                self.spawn(ctx, label.clone(), move |progress| {
+                    let catalog = match net::fetch_catalog(&src) {
+                        Ok(c) => c,
+                        Err(e) => return Msg::Downloaded(Err(e)),
+                    };
+                    let Some(cm) = catalog.mods.into_iter().find(|m| m.id == net::LOADER_CATALOG_ID) else {
+                        return Msg::Downloaded(Err(format!("the catalog has no {} entry", net::LOADER_CATALOG_ID)));
+                    };
+                    let mut last = Instant::now();
+                    let result = net::download(&cm.download_url, &dest, cm.sha256.as_deref(), |done, total| {
+                        if last.elapsed() > Duration::from_millis(150) {
+                            last = Instant::now();
+                            progress(progress_text(&label, done, total));
+                        }
+                    });
+                    let opts = InstallOptions {
+                        name: Some(cm.name.clone()),
+                        version: Some(cm.version.clone()),
+                        nexus_id: None,
                         source: ModSource::Catalog { catalog_id: cm.id.clone() },
                     };
                     Msg::Downloaded(result.map(|path| (path, opts)))
@@ -1156,11 +1190,15 @@ impl ManagerApp {
             ui.add_space(6.0);
             ui.label(RichText::new(if installed { self.t("Reinstall or update", "Переустановить или обновить") } else { self.t("How to install", "Как установить") }).strong());
             ui.label(self.t(
-                "1. Download «BepInEx Pack for Dawn of War 4» from Nexus Mods.\n2. Drop the downloaded archive onto this window.\nThe first game launch after that takes a few minutes and needs internet access.",
-                "1. Скачайте «BepInEx Pack for Dawn of War 4» с Nexus Mods.\n2. Перетащите скачанный архив в это окно.\nПервый запуск игры после этого займёт несколько минут и требует интернета.",
+                "One click downloads BepInEx for Dawn of War IV from the NVG Games catalog: the official BepInEx build with the two fixes this game needs. The first game launch after that takes a few minutes and needs internet access.",
+                "Один клик скачает BepInEx для Dawn of War IV из каталога NVG Games: официальную сборку BepInEx с двумя исправлениями, которые нужны этой игре. Первый запуск игры после этого займёт несколько минут и требует интернета.",
             ));
             ui.horizontal(|ui| {
-                if ui.add(accent_button(self.t("Open the pack's page", "Открыть страницу пакета"), BLUE)).clicked() {
+                let label = if installed { self.t("Reinstall BepInEx", "Переустановить BepInEx") } else { self.t("Install BepInEx", "Установить BepInEx") };
+                if ui.add_enabled(self.busy.is_none() && !self.game_running, accent_button(label, BLUE)).clicked() {
+                    actions.push(Action::InstallLoaderFromCatalog);
+                }
+                if ui.button(self.t("Community pack on Nexus", "Пакет сообщества на Nexus")).clicked() {
                     actions.push(Action::Open(net::nexus_files_url(net::NEXUS_BEPINEX_MOD_ID)));
                 }
                 if self.nexus_user.as_ref().is_some_and(|u| u.is_premium) && ui.add_enabled(self.busy.is_none() && !self.game_running, egui::Button::new(self.t("Download and install (Premium)", "Скачать и установить (Premium)"))).clicked() {

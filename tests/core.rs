@@ -534,3 +534,50 @@ fn real_7zip_archive_installs() {
     assert_eq!(big.len(), 3_000_000);
     assert!(big.iter().enumerate().all(|(i, b)| *b == (i % 251) as u8));
 }
+
+#[test]
+fn command_line_parses_and_runs_against_a_game_folder() {
+    use dow4mm::cli::{self, Command};
+    let args = |s: &[&str]| s.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+    assert_eq!(cli::parse(&args(&["--lang", "ru"])).unwrap(), vec![]);
+    assert_eq!(
+        cli::parse(&args(&["--game", "X", "--install", "a.zip", "--loader", "off", "--list"])).unwrap(),
+        vec![Command::Install("a.zip".into()), Command::Loader(false), Command::List]
+    );
+    assert!(cli::parse(&args(&["--loader", "maybe"])).is_err());
+    assert!(cli::parse(&args(&["--install"])).is_err());
+
+    let sb = Sandbox::new();
+    let root = Some(sb.install.root.clone());
+    assert_eq!(cli::run(root.clone(), &[Command::Install(sb.bepinex_pack())]), 0);
+    assert_eq!(loader::state(&sb.install), LoaderState::Active);
+    let zip = sb.zip("Zoom Out-12-1-0-1764600000.zip", &[("ZoomOut.dll", "z")]);
+    assert_eq!(cli::run(root.clone(), &[Command::Install(zip), Command::Disable("nexus-12".into()), Command::Loader(false), Command::List]), 0);
+    let state = State::load(&sb.install);
+    assert!(!state.find("nexus-12").unwrap().enabled);
+    assert_eq!(loader::state(&sb.install), LoaderState::Off);
+    assert_eq!(cli::run(root.clone(), &[Command::Uninstall("no-such-mod".into())]), 1);
+    assert_eq!(cli::run(Some(sb.base.join("nowhere")), &[Command::List]), 1);
+}
+
+#[test]
+fn loader_version_comes_from_the_archive_name() {
+    assert_eq!(installer::loader_version_from_name("BepInEx-DoW4-be.793-r1.zip").as_deref(), Some("be.793-r1"));
+    assert_eq!(installer::loader_version_from_name("BepInEx-Unity.IL2CPP-win-x64-6.0.0-be.793+dbc82f0.zip").as_deref(), Some("be.793"));
+    assert_eq!(installer::loader_version_from_name("Zoom Out-12-1-0.zip"), None);
+    let sb = Sandbox::new();
+    let mut state = State::default();
+    let pack = sb.bepinex_pack();
+    let renamed = sb.base.join("BepInEx-DoW4-be.793-r1.zip");
+    fs::copy(&pack, &renamed).unwrap();
+    assert_eq!(install(&sb, &mut state, &renamed).version, "be.793-r1");
+}
+
+#[test]
+fn the_official_catalog_file_is_valid() {
+    let text = fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/catalog/catalog.json")).unwrap();
+    let catalog = dow4mm::net::parse_catalog(&text).unwrap();
+    let loader = catalog.mods.iter().find(|m| m.id == dow4mm::net::LOADER_CATALOG_ID).expect("loader entry");
+    assert!(loader.download_url.starts_with("https://github.com/NVG-Games/dow4-mod-manager/releases/download/loader-"));
+    assert!(dow4mm::net::DEFAULT_CATALOG_URL.ends_with("/catalog/catalog.json"));
+}

@@ -13,8 +13,12 @@ use std::time::Duration;
 
 pub const NEXUS_GAME: &str = "warhammer40000dawnofwariv";
 pub const NEXUS_API: &str = "https://api.nexusmods.com/v1";
-/// The BepInEx pack built for this game (patched LibCpp2IL, working config).
+/// The community BepInEx pack for this game on Nexus Mods, offered as an alternative.
 pub const NEXUS_BEPINEX_MOD_ID: u32 = 2;
+/// NVG Games' catalog: our own BepInEx build for DoW4 and the mods we publish.
+pub const DEFAULT_CATALOG_URL: &str = "https://raw.githubusercontent.com/NVG-Games/dow4-mod-manager/main/catalog/catalog.json";
+/// Catalog id of the BepInEx package for DoW4.
+pub const LOADER_CATALOG_ID: &str = "bepinex-dow4";
 
 pub fn nexus_mod_url(mod_id: u32) -> String {
     format!("https://www.nexusmods.com/{NEXUS_GAME}/mods/{mod_id}")

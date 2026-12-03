@@ -41,7 +41,7 @@ Dawn of War IV mods run through BepInEx and are installed by copying files into 
 | **Updates** | Installing a newer archive replaces the old version, keeps the mod's on/off state, and never overwrites your settings in `BepInEx/config`. |
 | **Finds what you already have** | Mods and a BepInEx you installed by hand are picked up and become manageable. |
 | **BepInEx health check** | Shows whether the loader is installed, whether the config setting Dawn of War IV needs is in place (with a Fix button), and how the last launch went. |
-| **Mod catalog** | Point it at a JSON list of mods with direct links and install them in one click. |
+| **Mod catalog** | The NVG Games catalog is built in; you can point the manager at any other JSON list of mods with direct links and install them in one click. |
 | **Nexus Mods** | With your personal API key: browse trending and new mods and check your mods for updates. |
 | **English and Russian** | The interface follows your Windows language and can be switched at any time. |
 
@@ -54,7 +54,7 @@ Dawn of War IV mods run through BepInEx and are installed by copying files into 
 
 1. Download [`DoW4ModManager.exe`](https://github.com/NVG-Games/dow4-mod-manager/releases/latest/download/DoW4ModManager.exe) and put it anywhere you like.
 2. Run it. The game is found through Steam automatically; if it is not, paste the game folder into the field.
-3. Install the mod loader: open the **BepInEx** tab, press **Open the pack's page**, download [BepInEx Pack for Dawn of War 4](https://www.nexusmods.com/warhammer40000dawnofwariv/mods/2), and drop the downloaded archive onto the window.
+3. Install the mod loader: open the **BepInEx** tab and press **Install BepInEx**. The manager downloads [our BepInEx build for Dawn of War IV](loader) from the NVG Games catalog.
 4. Drop any mod's archive onto the window, then press **Play**.
 
 The first game launch after installing BepInEx takes a few minutes and needs internet access: BepInEx prepares its files for your game version. This happens again after each game update.
@@ -82,7 +82,7 @@ Your Nexus API key is stored as plain text in `_dow4mm/state.json`, because a po
 - **`.rar` and password-protected `.7z` are not supported.** Unpack them and drop a `.zip` instead.
 - **Nexus Mods only allows one-click downloads for Premium accounts.** With a free account the manager opens the mod's page in your browser, and you drop the downloaded file onto the window.
 - **There is no file picker.** Drop the archive or paste its path. Windows remembers folders opened through its file dialog in the registry, which would break the "no traces" rule.
-- **There is no public mod catalog yet.** The format is described below; anyone can host one.
+- **The NVG Games catalog is small for now:** it holds our BepInEx build, and our mods join it as they become playable. The format is described below; anyone can host their own.
 - **This is an early release.** Installing, switching, updating and removing mods is covered by automated tests on a copy of the game's folder layout. Please [open an issue](https://github.com/NVG-Games/dow4-mod-manager/issues) if something goes wrong, and attach the log from the **Log** tab.
 
 ## Mod catalog format
@@ -120,6 +120,23 @@ cargo build --release
 
 The exe is written to `target/release/dow4mm.exe`. Useful flags: `--game <folder>` to point at a game folder and `--lang en|ru`.
 
+### Command line
+
+The same operations work without the window, for scripts and support. Run them from a terminal:
+
+```
+dow4mm.exe --list
+dow4mm.exe --install "BepInEx-DoW4-be.793-r1.zip" --install "SomeMod.zip"
+dow4mm.exe --disable <mod id>    --enable <mod id>    --uninstall <mod id>
+dow4mm.exe --loader off          (clean game)    --loader on
+```
+
+Every command accepts `--game <folder>`. A folder given that way is used or rejected, never replaced by the auto-detected one. The exit code is 0 on success and 1 on any error.
+
+### The BepInEx build for Dawn of War IV
+
+[`loader/`](loader) builds the loader package the catalog offers: the official BepInEx 6 build 793 zip (checked by SHA-256), `LibCpp2IL.dll` rebuilt from the matching Cpp2IL commit with [a one-line limit change](loader/LibCpp2IL-generic-method-limit.patch), and `UnityLogListening = false`. Every other method of the rebuilt DLL is identical to the stock one. The [Loader workflow](.github/workflows/loader.yml) builds it on pull requests and publishes it from a `loader-*` tag as a release that is not marked latest.
+
 | File | What it does |
 |---|---|
 | `src/paths.rs` | finds the game, names the places inside it |
@@ -136,7 +153,8 @@ Releases are built by GitHub Actions from a version tag; see [`.github/workflows
 ## Credits
 
 - [BepInEx](https://github.com/BepInEx/BepInEx), the mod loader.
-- [BepInEx Pack for Dawn of War 4](https://www.nexusmods.com/warhammer40000dawnofwariv/mods/2) by ToasterOven0714, the build of BepInEx that works with this game.
+- [BepInEx Pack for Dawn of War 4](https://www.nexusmods.com/warhammer40000dawnofwariv/mods/2) by ToasterOven0714, who found the two fixes this game needs; our loader build applies the same fixes to the official BepInEx zip.
+- [Cpp2IL](https://github.com/SamboyCoding/Cpp2IL) by Samboy063.
 
 ## License and disclaimer
 
