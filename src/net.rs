@@ -81,6 +81,9 @@ pub struct CatalogMod {
     pub author: String,
     #[serde(default)]
     pub description: String,
+    /// The same in Russian; without it the Russian window shows `description`.
+    #[serde(default)]
+    pub description_ru: String,
     #[serde(default)]
     pub homepage: Option<String>,
     #[serde(default)]

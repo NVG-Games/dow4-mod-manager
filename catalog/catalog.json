@@ -7,9 +7,21 @@
       "version": "be.793-r1",
       "author": "BepInEx team; DoW4 package by NVG Games",
       "description": "The mod loader every DoW4 code mod needs. Official BepInEx 6 build 793 with the two fixes Dawn of War IV requires.",
+      "description_ru": "Загрузчик, без которого не работает ни один мод с кодом. Официальная сборка BepInEx 6 build 793 с двумя исправлениями для Dawn of War IV.",
       "download_url": "https://github.com/NVG-Games/dow4-mod-manager/releases/download/loader-be793-r1/BepInEx-DoW4-be.793-r1.zip",
       "homepage": "https://github.com/NVG-Games/dow4-mod-manager/tree/main/loader",
-      "sha256": null
+      "sha256": "20f2af57cdcda2bf56dfb779bff9db765691ed3b3ed03566bf91e3e4a6662b18"
+    },
+    {
+      "id": "astra-militarum",
+      "name": "Astra Militarum",
+      "version": "0.1.0",
+      "author": "NVG Games",
+      "description": "The Imperial Guard as a fifth playable faction in single-player skirmish: its own base, infantry, tanks, commanders and stratagems, and a computer player. Beta. Needs BepInEx. Online play is off while the mod is on.",
+      "description_ru": "Имперская Гвардия как пятая играбельная фракция в одиночном «Столкновении»: своя база, пехота, танки, командиры, стратагемы и компьютерный игрок. Бета. Нужен BepInEx. Пока мод включён, сетевая игра отключена.",
+      "download_url": "https://github.com/NVG-Games/dow4-astra-militarum/releases/download/v0.1.0/AstraMilitarum-0.1.0.zip",
+      "homepage": "https://github.com/NVG-Games/dow4-astra-militarum",
+      "sha256": "cf64a0872ffac09aff8e5ef77cb1929a4de2644561e919471ba9279cfcff3652"
     }
   ]
 }

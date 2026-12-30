@@ -144,9 +144,38 @@ pub fn remove_files(install: &GameInstall, state: &mut State, id: &str) -> Res<(
     Ok(())
 }
 
+/// Folders a mod fills by itself and can fill again (converted models, caches). It names them in the `manifest.json` in its own
+/// plugin folder: `"generated": ["imported"]`. Only plain names count, so nothing outside of that folder is ever meant.
+/// Anything else a mod has written, such as saved settings, is left alone.
+fn generated_dirs(install: &GameInstall, m: &ModEntry) -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    for rel in &m.files {
+        let parts: Vec<&str> = rel.split('/').collect();
+        let own_manifest = parts.len() == 4
+            && parts[0].eq_ignore_ascii_case("BepInEx")
+            && parts[1].eq_ignore_ascii_case("plugins")
+            && parts[3].eq_ignore_ascii_case("manifest.json");
+        if !own_manifest {
+            continue;
+        }
+        let Ok(text) = fs::read_to_string(current_path(install, m, rel)) else { continue };
+        let Ok(manifest) = serde_json::from_str::<serde_json::Value>(&text) else { continue };
+        for name in manifest["generated"].as_array().into_iter().flatten().filter_map(|v| v.as_str()) {
+            if !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+                found.push(install.plugins().join(parts[2]).join(name));
+            }
+        }
+    }
+    found
+}
+
 /// Uninstall a mod for good.
 pub fn uninstall(install: &GameInstall, state: &mut State, id: &str) -> Res<()> {
     let kind = state.find(id).map(|m| m.kind);
+    let generated = state.find(id).map(|m| generated_dirs(install, m)).unwrap_or_default();
+    for dir in generated.iter().filter(|d| d.is_dir()) {
+        fs::remove_dir_all(dir).map_err(|e| format!("cannot delete {}: {e}", dir.display()))?;
+    }
     remove_files(install, state, id)?;
     if kind == Some(ModKind::Loader) {
         loader::remove_generated(install);

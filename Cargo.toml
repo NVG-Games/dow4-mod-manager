@@ -1,6 +1,6 @@
 [package]
 name = "dow4mm"
-version = "0.1.1"
+version = "0.2.0"
 edition = "2021"
 description = "Portable mod manager for Warhammer 40,000: Dawn of War IV"
 license = "MIT"
