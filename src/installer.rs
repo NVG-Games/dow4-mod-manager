@@ -113,6 +113,20 @@ pub fn meta_from_filename(file_name: &str) -> ArchiveMeta {
     ArchiveMeta { name: stem.trim().to_string(), version: "?".into(), nexus_id: None }
 }
 
+/// "be.793-r1" from "BepInEx-DoW4-be.793-r1.zip", "be.793" from a stock "...-6.0.0-be.793+dbc82f0.zip".
+pub fn loader_version_from_name(file_name: &str) -> Option<String> {
+    let lower = file_name.to_ascii_lowercase();
+    let start = lower.find("be.")?;
+    let rest = &lower[start + 3..];
+    let digits: String = rest.chars().take_while(|c| c.is_ascii_digit()).collect();
+    if digits.is_empty() {
+        return None;
+    }
+    let after = &rest[digits.len()..];
+    let revision: String = after.strip_prefix("-r").map(|r| r.chars().take_while(|c| c.is_ascii_digit()).collect()).unwrap_or_default();
+    Some(if revision.is_empty() { format!("be.{digits}") } else { format!("be.{digits}-r{revision}") })
+}
+
 /// Lower-case id made of letters, digits and dashes.
 pub fn slug(name: &str) -> String {
     let mut out = String::new();
@@ -357,10 +371,16 @@ pub fn install_archive(install: &GameInstall, state: &mut State, archive: &Path,
 
     let guessed = meta_from_filename(&file_name);
     let name = opts.name.clone().unwrap_or(guessed.name);
-    let version = opts.version.clone().unwrap_or(guessed.version);
+    let mut version = opts.version.clone().unwrap_or(guessed.version);
     let nexus_id = opts.nexus_id.or(guessed.nexus_id);
 
     let plan = plan_entries(&entries, &name);
+    // BepInEx archives carry their build in the name ("...-be.793-r1.zip"); plugins are never guessed this way.
+    if version == "?" && plan.kind == ModKind::Loader {
+        if let Some(v) = loader_version_from_name(&file_name) {
+            version = v;
+        }
+    }
     if plan.files.is_empty() {
         return Err(format!("{file_name}: nothing in this archive looks like a mod"));
     }

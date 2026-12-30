@@ -1,0 +1,15 @@
+{
+  "name": "NVG Games",
+  "mods": [
+    {
+      "id": "bepinex-dow4",
+      "name": "BepInEx for Dawn of War IV",
+      "version": "be.793-r1",
+      "author": "BepInEx team; DoW4 package by NVG Games",
+      "description": "The mod loader every DoW4 code mod needs. Official BepInEx 6 build 793 with the two fixes Dawn of War IV requires.",
+      "download_url": "https://github.com/NVG-Games/dow4-mod-manager/releases/download/loader-be793-r1/BepInEx-DoW4-be.793-r1.zip",
+      "homepage": "https://github.com/NVG-Games/dow4-mod-manager/tree/main/loader",
+      "sha256": null
+    }
+  ]
+}

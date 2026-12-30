@@ -4,6 +4,7 @@
 //! plus an optional `dow4mm.json` next to the executable when the game path was set by hand.
 //! Nothing goes to the registry or to per-user application data.
 
+pub mod cli;
 pub mod i18n;
 pub mod installer;
 pub mod loader;
