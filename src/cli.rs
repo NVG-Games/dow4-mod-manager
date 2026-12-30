@@ -2,6 +2,7 @@
 //!
 //! dow4mm --list
 //! dow4mm --install <archive.zip|archive.7z> [--install <another>]
+//! dow4mm --get <catalog id> [--get <another>]
 //! dow4mm --enable <mod id> | --disable <mod id> | --uninstall <mod id>
 //! dow4mm --loader on|off
 //! Every command accepts --game <folder>. Exit code 0 on success, 1 on any error.
@@ -9,14 +10,16 @@
 use crate::installer::{self, InstallOptions};
 use crate::loader::{self, LoaderState};
 use crate::mods::{self, ModStatus};
+use crate::net;
 use crate::paths::{self, GameInstall};
-use crate::state::{ModKind, State};
+use crate::state::{ModKind, ModSource, State};
 use std::path::PathBuf;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Command {
     List,
     Install(PathBuf),
+    Get(String),
     Enable(String),
     Disable(String),
     Uninstall(String),
@@ -37,6 +40,7 @@ pub fn parse(args: &[String]) -> Result<Vec<Command>, String> {
         match arg.as_str() {
             "--list" => out.push(Command::List),
             "--install" => out.push(Command::Install(PathBuf::from(value("--install")?))),
+            "--get" => out.push(Command::Get(value("--get")?)),
             "--enable" => out.push(Command::Enable(value("--enable")?)),
             "--disable" => out.push(Command::Disable(value("--disable")?)),
             "--uninstall" => out.push(Command::Uninstall(value("--uninstall")?)),
@@ -81,6 +85,29 @@ fn print_list(install: &GameInstall, state: &State) {
     }
 }
 
+fn print_report(report: &installer::InstallReport) {
+    let verb = if report.updated { "updated" } else { "installed" };
+    println!("{verb} {} {} ({}, {} files, {} skipped)", report.name, report.version, report.id, report.written, report.skipped.len());
+}
+
+/// Downloads a mod from the catalog the window uses, checks it against its SHA-256 and installs it.
+fn get(install: &GameInstall, state: &mut State, id: &str) -> Result<installer::InstallReport, String> {
+    let src = state.catalog_url.clone().unwrap_or_else(|| net::DEFAULT_CATALOG_URL.to_string());
+    let catalog = net::fetch_catalog(&src)?;
+    let cm = catalog.mods.into_iter().find(|m| m.id == id).ok_or_else(|| format!("the catalog {src} has no {id}"))?;
+    let archive = net::download(&cm.download_url, &install.downloads_dir(), cm.sha256.as_deref(), |_, _| {})?;
+    let opts = InstallOptions {
+        name: Some(cm.name.clone()),
+        version: Some(cm.version.clone()),
+        nexus_id: cm.nexus_id,
+        source: ModSource::Catalog { catalog_id: cm.id.clone() },
+    };
+    let report = installer::install_archive(install, state, &archive, opts);
+    let _ = std::fs::remove_file(&archive);
+    paths::prune_empty_dirs(&install.downloads_dir(), &install.manager_dir());
+    report
+}
+
 fn apply(install: &GameInstall, state: &mut State, cmd: &Command) -> Result<(), String> {
     let changes_game = !matches!(cmd, Command::List);
     if changes_game && install.is_game_running() {
@@ -89,10 +116,9 @@ fn apply(install: &GameInstall, state: &mut State, cmd: &Command) -> Result<(), 
     match cmd {
         Command::List => print_list(install, state),
         Command::Install(path) => {
-            let report = installer::install_archive(install, state, path, InstallOptions::default())?;
-            let verb = if report.updated { "updated" } else { "installed" };
-            println!("{verb} {} {} ({}, {} files, {} skipped)", report.name, report.version, report.id, report.written, report.skipped.len());
+            print_report(&installer::install_archive(install, state, path, InstallOptions::default())?);
         }
+        Command::Get(id) => print_report(&get(install, state, id)?),
         Command::Enable(id) => {
             mods::set_enabled(install, state, id, true)?;
             println!("enabled {id}");

@@ -115,6 +115,8 @@ pub struct ManagerApp {
     catalog_edit: String,
     key_edit: String,
     catalog: Option<Catalog>,
+    /// The catalog was asked for once in this session, by the tab itself or by the player.
+    catalog_asked: bool,
     nexus_user: Option<NexusUser>,
     nexus_mods: Vec<NexusMod>,
     updates: HashMap<String, String>,
@@ -316,6 +318,7 @@ impl ManagerApp {
             zip_edit: String::new(),
             profile_edit: String::new(),
             catalog: None,
+            catalog_asked: false,
             nexus_user: None,
             nexus_mods: Vec::new(),
             updates: HashMap::new(),
@@ -594,8 +597,13 @@ impl ManagerApp {
                 if src.is_empty() {
                     return self.fail(self.t("Enter the catalog address first.", "Сначала укажите адрес каталога.").to_string());
                 }
-                self.state.catalog_url = Some(src.clone());
-                self.save();
+                self.catalog_asked = true;
+                // Only an address of the player's own is worth remembering.
+                let own = (src != net::DEFAULT_CATALOG_URL).then(|| src.clone());
+                if self.state.catalog_url != own {
+                    self.state.catalog_url = own;
+                    self.save();
+                }
                 self.spawn(ctx, self.t("Loading the catalog…", "Загружаю каталог…").to_string(), move |_| Msg::Catalog(net::fetch_catalog(&src)));
             }
             Action::InstallCatalog(index) => {
@@ -990,11 +998,16 @@ impl ManagerApp {
 
     fn tab_browse(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         let idle = self.busy.is_none() && !self.game_running;
+        // The list is there when the tab opens; "Load" asks again or takes another address.
+        if !self.catalog_asked && self.busy.is_none() && !self.catalog_edit.trim().is_empty() {
+            self.catalog_asked = true;
+            actions.push(Action::FetchCatalog);
+        }
         egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
             ui.heading(self.t("Mod catalog", "Каталог модов"));
             ui.label(muted(self.t(
-                "A catalog is a JSON list of mods with direct download links. Paste its address (or a file path) and install in one click, no account needed.",
-                "Каталог — это JSON-список модов с прямыми ссылками. Вставьте его адрес (или путь к файлу) и ставьте моды в один клик, без аккаунта.",
+                "Install in one click, no account needed. This is the NVG Games catalog; paste another address (or a file path) to use a different one.",
+                "Ставьте моды в один клик, без аккаунта. Это каталог NVG Games; чтобы открыть другой, вставьте его адрес (или путь к файлу).",
             )));
             ui.horizontal(|ui| {
                 ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -1006,7 +1019,7 @@ impl ManagerApp {
             });
             if let Some(catalog) = self.catalog.clone() {
                 for (index, cm) in catalog.mods.iter().enumerate() {
-                    let installed = self.state.plugins().find(|m| matches!(&m.source, ModSource::Catalog { catalog_id } if catalog_id == &cm.id) || (cm.nexus_id.is_some() && m.nexus_id == cm.nexus_id));
+                    let installed = self.state.mods.iter().find(|m| matches!(&m.source, ModSource::Catalog { catalog_id } if catalog_id == &cm.id) || (cm.nexus_id.is_some() && m.nexus_id == cm.nexus_id));
                     let installed_version = installed.map(|m| m.version.clone());
                     card().show(ui, |ui| {
                         ui.horizontal(|ui| {
@@ -1015,8 +1028,9 @@ impl ManagerApp {
                                 ui.label(RichText::new(&cm.name).size(16.0).strong());
                                 let by = if cm.author.is_empty() { String::new() } else { format!(" · {}", cm.author) };
                                 ui.label(muted(format!("v{}{by}", cm.version)));
-                                if !cm.description.is_empty() {
-                                    ui.add(egui::Label::new(RichText::new(&cm.description).color(MUTED)).wrap());
+                                let text = self.t(&cm.description, if cm.description_ru.is_empty() { &cm.description } else { &cm.description_ru });
+                                if !text.is_empty() {
+                                    ui.add(egui::Label::new(RichText::new(text).color(MUTED)).wrap());
                                 }
                             });
                             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
@@ -1366,7 +1380,10 @@ impl ManagerApp {
 
     fn handle_screenshot(&mut self, ctx: &egui::Context) {
         let Some(path) = self.screenshot.clone() else { return };
-        self.frames += 1;
+        // The catalog or another job may still be on its way.
+        if self.busy.is_none() {
+            self.frames += 1;
+        }
         if self.frames == 12 {
             ctx.send_viewport_cmd(egui::ViewportCommand::Screenshot(Default::default()));
         }

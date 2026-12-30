@@ -57,7 +57,7 @@ Dawn of War IV mods run through BepInEx and are installed by copying files into 
 1. Download [`DoW4ModManager.exe`](https://github.com/NVG-Games/dow4-mod-manager/releases/latest/download/DoW4ModManager.exe) and put it anywhere you like.
 2. Run it. The game is found through Steam automatically; if it is not, paste the game folder into the field.
 3. Install the mod loader: open the **BepInEx** tab and press **Install BepInEx**. The manager downloads [our BepInEx build for Dawn of War IV](loader) from the NVG Games catalog.
-4. Drop any mod's archive onto the window, then press **Play**.
+4. Open the **Get mods** tab and press **Install** next to a mod, for example [Astra Militarum](https://github.com/NVG-Games/dow4-astra-militarum), or drop any mod's archive onto the window. Then press **Play**.
 
 The first game launch after installing BepInEx takes a few minutes and needs internet access: BepInEx prepares its files for your game version. This happens again after each game update.
 
@@ -84,7 +84,7 @@ Your Nexus API key is stored as plain text in `_dow4mm/state.json`, because a po
 - **`.rar` and password-protected `.7z` are not supported.** Unpack them and drop a `.zip` instead.
 - **Nexus Mods only allows one-click downloads for Premium accounts.** With a free account the manager opens the mod's page in your browser, and you drop the downloaded file onto the window.
 - **There is no file picker.** Drop the archive or paste its path. Windows remembers folders opened through its file dialog in the registry, which would break the "no traces" rule.
-- **The NVG Games catalog is small for now:** it holds our BepInEx build, and our mods join it as they become playable. The format is described below; anyone can host their own.
+- **The NVG Games catalog is small for now:** it holds our BepInEx build and [Astra Militarum](https://github.com/NVG-Games/dow4-astra-militarum), which adds the Imperial Guard as a playable faction. The format is described below; anyone can host their own.
 - **This is an early release.** Installing, switching, updating and removing mods is covered by automated tests on a copy of the game's folder layout. Please [open an issue](https://github.com/NVG-Games/dow4-mod-manager/issues) if something goes wrong, and attach the log from the **Log** tab.
 
 ## Mod catalog format
@@ -109,7 +109,9 @@ A catalog is a JSON file reachable by URL or file path. See [`catalog.example.js
 }
 ```
 
-`id`, `name`, `version` and `download_url` are required. `download_url` must point straight at a `.zip` or `.7z`. When `sha256` is set, a download that does not match is discarded.
+`id`, `name`, `version` and `download_url` are required. `download_url` must point straight at a `.zip` or `.7z`. When `sha256` is set, a download that does not match is discarded. `description_ru` is shown instead of `description` when the window is in Russian.
+
+Removing a mod deletes the files that came with it and leaves alone what it wrote later, such as saved settings. A mod that fills a folder by itself and can fill it again names it in the `manifest.json` in its own plugin folder, and the folder goes with the mod: `"generated": ["imported"]`.
 
 ## Building from source
 
@@ -129,6 +131,7 @@ The same operations work without the window, for scripts and support. Run them f
 ```
 DoW4ModManager.exe --list
 DoW4ModManager.exe --install "BepInEx-DoW4-be.793-r1.zip" --install "SomeMod.zip"
+DoW4ModManager.exe --get bepinex-dow4 --get astra-militarum          (from the catalog)
 DoW4ModManager.exe --disable <mod id>    --enable <mod id>    --uninstall <mod id>
 DoW4ModManager.exe --loader off          (clean game)    --loader on
 ```

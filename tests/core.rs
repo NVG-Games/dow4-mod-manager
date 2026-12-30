@@ -200,6 +200,38 @@ fn uninstall_removes_only_the_mods_own_files() {
 }
 
 #[test]
+fn uninstall_takes_the_folders_a_mod_declares_as_generated() {
+    let sb = Sandbox::new();
+    let mut state = State::default();
+    let manifest = r#"{"id": "a", "generated": ["imported", "../B", "", "C:\\x", "saves/old", 7]}"#;
+    let a = sb.zip("a.zip", &[("BepInEx/plugins/A/A.dll", "a"), ("BepInEx/plugins/A/manifest.json", manifest)]);
+    let id = install(&sb, &mut state, &a).id;
+    let b = install(&sb, &mut state, &sb.zip("b.zip", &[("BepInEx/plugins/B/B.dll", "b"), ("BepInEx/plugins/B/manifest.json", "not json")])).id;
+    let made = |rel: &str| {
+        let p = sb.install.abs(rel);
+        fs::create_dir_all(p.parent().unwrap()).unwrap();
+        fs::write(p, "made by the mod").unwrap();
+    };
+    made("BepInEx/plugins/A/imported/models/tank.bin");
+    made("BepInEx/plugins/A/saves/old/one.json");
+    made("BepInEx/plugins/B/imported/not-declared.bin");
+
+    // An update keeps them: converting models again takes time.
+    install(&sb, &mut state, &a);
+    assert!(sb.has("BepInEx/plugins/A/imported/models/tank.bin"));
+
+    // A mod that is switched off has its files elsewhere, its generated folder stays where it was.
+    mods::set_enabled(&sb.install, &mut state, &id, false).unwrap();
+    mods::uninstall(&sb.install, &mut state, &id).unwrap();
+    assert!(!sb.install.abs("BepInEx/plugins/A/imported").exists());
+    assert!(sb.has("BepInEx/plugins/A/saves/old/one.json"), "only plain names in the mod's own folder count");
+    assert!(sb.has("BepInEx/plugins/B/B.dll") && sb.has("BepInEx/plugins/B/imported/not-declared.bin"));
+
+    mods::uninstall(&sb.install, &mut state, &b).unwrap();
+    assert!(sb.has("BepInEx/plugins/B/imported/not-declared.bin"), "a broken manifest declares nothing");
+}
+
+#[test]
 fn update_replaces_files_and_keeps_the_mod_disabled() {
     let sb = Sandbox::new();
     let mut state = State::default();
@@ -579,7 +611,45 @@ fn the_official_catalog_file_is_valid() {
     let catalog = dow4mm::net::parse_catalog(&text).unwrap();
     let loader = catalog.mods.iter().find(|m| m.id == dow4mm::net::LOADER_CATALOG_ID).expect("loader entry");
     assert!(loader.download_url.starts_with("https://github.com/NVG-Games/dow4-mod-manager/releases/download/loader-"));
+    for m in &catalog.mods {
+        let sha = m.sha256.as_deref().unwrap_or_default();
+        assert!(sha.len() == 64 && sha.chars().all(|c| c.is_ascii_hexdigit()), "{}: every download is checked", m.id);
+        assert!(m.download_url.starts_with("https://github.com/NVG-Games/") && m.download_url.ends_with(".zip"), "{}", m.id);
+        assert!(!m.description.is_empty() && !m.description_ru.is_empty(), "{}: described in both languages", m.id);
+    }
     assert!(dow4mm::net::DEFAULT_CATALOG_URL.ends_with("/catalog/catalog.json"));
+}
+
+/// The way of a mod from the catalog into the game, with a catalog and an archive on the disk instead of the net.
+#[test]
+fn command_line_gets_a_mod_from_the_catalog() {
+    let sb = Sandbox::new();
+    let zip = sb.zip("Guard-0.1.0.zip", &[("BepInEx/plugins/Guard/Guard.dll", "guard")]);
+    let sha: String = {
+        use sha2::{Digest, Sha256};
+        Sha256::digest(fs::read(&zip).unwrap()).iter().map(|b| format!("{b:02x}")).collect()
+    };
+    let catalog = sb.base.join("catalog.json");
+    let write = |sha: &str| {
+        let text = serde_json::json!({"name": "test", "mods": [{"id": "guard", "name": "The Guard", "version": "0.1.0", "download_url": zip.to_string_lossy(), "sha256": sha}]});
+        fs::write(&catalog, text.to_string()).unwrap();
+    };
+    let state = State { catalog_url: Some(catalog.to_string_lossy().into_owned()), ..State::default() };
+    state.save(&sb.install).unwrap();
+    let run = |id: &str| dow4mm::cli::run(Some(sb.install.root.clone()), &[dow4mm::cli::Command::Get(id.into())]);
+
+    write(&"0".repeat(64));
+    assert_eq!(run("guard"), 1, "a download that does not match its checksum is refused");
+    assert!(!sb.has("BepInEx/plugins/Guard/Guard.dll"));
+    write(&sha);
+    assert_eq!(run("nobody"), 1);
+    assert_eq!(run("guard"), 0);
+    assert_eq!(sb.read("BepInEx/plugins/Guard/Guard.dll"), "guard");
+    let state = State::load(&sb.install);
+    let m = state.plugins().next().unwrap();
+    assert_eq!((m.name.as_str(), m.version.as_str()), ("The Guard", "0.1.0"));
+    assert_eq!(m.source, ModSource::Catalog { catalog_id: "guard".into() });
+    assert!(zip.exists(), "the source archive stays");
 }
 
 #[test]
