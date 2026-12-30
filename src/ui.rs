@@ -280,6 +280,9 @@ fn confirm_button(ui: &mut egui::Ui, pending: &mut Option<String>, key: &str, la
     false
 }
 
+/// Room for the two buttons of a catalog entry, in the longer of the two languages.
+const CATALOG_BUTTONS: f32 = 240.0;
+
 impl ManagerApp {
     fn new(opts: StartOptions) -> Self {
         // A folder passed with --game is used or rejected, never replaced by the auto-detected game.
@@ -1025,9 +1028,12 @@ impl ManagerApp {
                         ui.horizontal(|ui| {
                             ui.vertical(|ui| {
                                 ui.spacing_mut().item_spacing.y = 2.0;
+                                // The description wraps before the buttons on the right.
+                                ui.set_max_width((ui.available_width() - CATALOG_BUTTONS).max(200.0));
                                 ui.label(RichText::new(&cm.name).size(16.0).strong());
                                 let by = if cm.author.is_empty() { String::new() } else { format!(" · {}", cm.author) };
-                                ui.label(muted(format!("v{}{by}", cm.version)));
+                                let v = if cm.version.starts_with(|c: char| c.is_ascii_digit()) { "v" } else { "" };
+                                ui.label(muted(format!("{v}{}{by}", cm.version)));
                                 let text = self.t(&cm.description, if cm.description_ru.is_empty() { &cm.description } else { &cm.description_ru });
                                 if !text.is_empty() {
                                     ui.add(egui::Label::new(RichText::new(text).color(MUTED)).wrap());
